@@ -14,9 +14,17 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "1.0"
+        manifestPlaceholders["appLabel"] = "@string/app_name"
     }
 
     buildTypes {
+        debug {
+            if (providers.gradleProperty("uiPreview").isPresent) {
+                applicationIdSuffix = ".pixelpreview"
+                versionNameSuffix = "-pixel-preview"
+                manifestPlaceholders["appLabel"] = "ShiftSync Pixel"
+            }
+        }
         release { isMinifyEnabled = false }
     }
     compileOptions {

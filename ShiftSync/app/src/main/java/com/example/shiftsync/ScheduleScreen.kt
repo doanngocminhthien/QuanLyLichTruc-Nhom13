@@ -2,18 +2,22 @@
 
 package com.example.shiftsync
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,6 +28,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -39,6 +44,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -46,6 +53,11 @@ import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import java.time.YearMonth
 
+private val OpenShift = Color(0xFFDDECF7)
+private val FullShift = Color(0xFFECE8E0)
+private val BusyShift = Color(0xFFFFDCD5)
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ScheduleScreen(user: User) {
     val isAdmin = user.role == Role.ADMIN
@@ -63,73 +75,97 @@ fun ScheduleScreen(user: User) {
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        ScheduleOverview(user, today)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !monthView, onClick = { monthView = false }, label = { Text("Xem theo tuần") })
+            val colors = FilterChipDefaults.filterChipColors(containerColor = Paper, selectedContainerColor = Mint)
+            FilterChip(selected = !monthView, onClick = { monthView = false }, label = { Text("Xem theo tuần") }, colors = colors)
             FilterChip(
                 selected = monthView,
                 onClick = { monthView = true; AppState.ensureMonth(month) },
-                label = { Text("Xem theo tháng") }
+                label = { Text("Xem theo tháng") },
+                colors = colors
             )
         }
 
         if (!monthView) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { goWeek(-1) }) { Text("◀") }
+                TextButton(onClick = { goWeek(-1) }, modifier = Modifier.semantics { contentDescription = "Tuần trước" }) { Text("‹", fontSize = 24.sp) }
                 Text("${weekStart.format(DATE_FMT)} – ${weekStart.plusDays(6).format(DATE_FMT)}/${weekStart.year}", fontWeight = FontWeight.Bold)
-                TextButton(onClick = { goWeek(1) }) { Text("▶") }
+                TextButton(onClick = { goWeek(1) }, modifier = Modifier.semantics { contentDescription = "Tuần sau" }) { Text("›", fontSize = 24.sp) }
             }
 
             if (!isAdmin) {
                 val c = AppState.weekCount(user.id, weekStart)
                 val limit = AppState.weeklyLimit
-                Text("Số ca đã nhận tuần này: $c / $limit", color = if (c >= limit) MaterialTheme.colorScheme.error else Color.Unspecified)
-                LinearProgressIndicator(
-                    progress = { (c.toFloat() / limit).coerceIn(0f, 1f) },
-                    modifier = Modifier.fillMaxWidth(),
-                    color = if (c >= limit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-                )
+                Column(
+                    Modifier.fillMaxWidth().background(Paper, MaterialTheme.shapes.medium).padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Text("Số ca đã nhận trong tuần: $c / $limit", style = MaterialTheme.typography.labelLarge)
+                    LinearProgressIndicator(
+                        progress = { (c.toFloat() / limit).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)),
+                        trackColor = Mint,
+                        color = if (c >= limit) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                    )
+                }
             }
 
             // Lưới lịch tuần: cột = thứ, hàng = ca
-            Row(Modifier.fillMaxWidth()) {
-                Spacer(Modifier.width(46.dp))
-                for (d in 0..6) {
-                    val date = weekStart.plusDays(d.toLong())
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(DAY_SHORT[d], fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text(
-                            date.format(DATE_FMT), fontSize = 9.sp,
-                            color = if (date == today) MaterialTheme.colorScheme.primary else Color.Gray
-                        )
-                    }
-                }
-            }
-            for (slot in SLOTS) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.width(46.dp)) {
-                        Text(slot.label, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        Text(slot.start, fontSize = 9.sp, color = Color.Gray)
-                    }
+            Column(
+                Modifier.fillMaxWidth().background(Paper, MaterialTheme.shapes.large)
+                    .border(1.dp, Line, MaterialTheme.shapes.large).padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Row(Modifier.fillMaxWidth()) {
+                    Spacer(Modifier.width(46.dp))
                     for (d in 0..6) {
                         val date = weekStart.plusDays(d.toLong())
-                        val shift = AppState.shiftAt(date, slot.index)
-                        ShiftCell(Modifier.weight(1f), shift, user, shift != null && shift.id == selectedId) {
-                            if (shift != null) selectedId = shift.id
+                        Column(
+                            Modifier.weight(1f).padding(1.dp)
+                                .background(if (date == today) Mint else Color.Transparent, RoundedCornerShape(8.dp))
+                                .padding(vertical = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(DAY_SHORT[d], fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                date.format(DATE_FMT), fontSize = 9.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+                for (slot in SLOTS) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.width(46.dp)) {
+                            PixelIcon(slot.pixelGlyph(), MaterialTheme.colorScheme.tertiary, Modifier.size(16.dp))
+                            Text(slot.label, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(slot.start, fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        for (d in 0..6) {
+                            val date = weekStart.plusDays(d.toLong())
+                            val shift = AppState.shiftAt(date, slot.index)
+                            ShiftCell(Modifier.weight(1f), shift, user, shift != null && shift.id == selectedId) {
+                                if (shift != null) selectedId = shift.id
+                            }
                         }
                     }
                 }
             }
-            Text(
-                if (isAdmin) "🟧 Chưa có ai   🟦 Còn chỗ   ⬜ Đầy" else "🟩 Ca của tôi   🟦 Còn chỗ   ⬜ Đầy   🟥 Bận học",
-                fontSize = 12.sp
-            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                if (isAdmin) ScheduleLegend("Chưa phân ca", Peach) else ScheduleLegend("Ca của tôi", Mint)
+                ScheduleLegend("Còn chỗ", OpenShift)
+                ScheduleLegend("Đầy", FullShift)
+                if (!isAdmin) ScheduleLegend("Trùng lịch học", BusyShift)
+            }
 
             val sel = selectedId?.let { AppState.shiftById(it) }
             if (sel != null) ShiftDetail(sel, user) { alertMsg = it }
-            else Text("Chạm vào một ô để xem chi tiết ca.", color = Color.Gray, fontSize = 13.sp)
+            else Text("Chạm vào một ô để xem chi tiết ca.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
         } else {
             MonthView(user, month, onMonth = { month = it; AppState.ensureMonth(it) }) { date ->
                 weekStart = AppState.mondayOf(date)
@@ -150,6 +186,70 @@ fun ScheduleScreen(user: User) {
 }
 
 @Composable
+private fun ScheduleOverview(user: User, today: LocalDate) {
+    val admin = user.role == Role.ADMIN
+    val nextShift = if (admin) null else AppState.shifts.asSequence()
+        .filter { user.id in it.staff && !AppState.hasStarted(it) }
+        .minWithOrNull(compareBy(Shift::date, Shift::slot))
+    val slot = nextShift?.let { SLOTS[it.slot] }
+    val assignedToday = if (admin) AppState.shifts.count { it.date == today && it.staff.isNotEmpty() } else 0
+    val waiting = if (admin) AppState.swaps.count { it.status == SwapStatus.WAIT_ADMIN } else 0
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(containerColor = Ink, contentColor = Paper)
+    ) {
+        Row(
+            Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    if (admin) "Hôm nay · ${today.format(DATE_FMT)}" else "Ca tiếp theo",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Mint
+                )
+                Text(
+                    when {
+                        admin -> "$assignedToday ca đã phân"
+                        slot != null -> "Ca ${slot.label} · ${slot.start}–${slot.end}"
+                        else -> "Chưa có ca sắp tới"
+                    },
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                when {
+                    admin -> Text("$waiting yêu cầu đổi ca chờ duyệt", style = MaterialTheme.typography.bodySmall, color = Mint)
+                    nextShift != null -> Text(
+                        "${DAY_LONG[nextShift.date.dayOfWeek.value - 1]} · ${nextShift.date.format(DATE_FMT)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Mint
+                    )
+                }
+            }
+            Box(
+                Modifier.size(58.dp).background(Peach, RoundedCornerShape(17.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                PixelIcon(slot?.pixelGlyph() ?: PixelGlyph.CALENDAR, Ink, Modifier.size(36.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScheduleLegend(label: String, color: Color) {
+    Text(
+        label,
+        modifier = Modifier.background(color, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
+        style = MaterialTheme.typography.labelSmall,
+        color = Ink
+    )
+}
+
+@Composable
 private fun ShiftCell(modifier: Modifier, shift: Shift?, user: User, selected: Boolean, onClick: () -> Unit) {
     if (shift == null) {
         Box(modifier.height(54.dp))
@@ -162,24 +262,26 @@ private fun ShiftCell(modifier: Modifier, shift: Shift?, user: User, selected: B
     val past = shift.date.isBefore(LocalDate.now())
     val count = "${shift.staff.size}/${shift.capacity}"
     val (bg, label) = when {
-        mine -> Color(0xFFC5E9DA) to "✔ $count"
-        busy -> Color(0xFFFFDAD8) to "Học"
-        full -> Color(0xFFE0E0E0) to "Đầy"
-        isAdmin && shift.staff.isEmpty() -> Color(0xFFFFE0B2) to count
-        else -> Color(0xFFD9EBFF) to count
+        mine -> Mint to "✔ $count"
+        busy -> BusyShift to "Học"
+        full -> FullShift to "Đầy"
+        isAdmin && shift.staff.isEmpty() -> Peach to count
+        else -> OpenShift to count
     }
+    val borderColor by animateColorAsState(if (selected) Ink else Color.Transparent, label = "shift selection")
     Box(
         modifier = modifier
             .height(54.dp)
             .padding(1.5.dp)
             .alpha(if (past) 0.5f else 1f)
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(bg)
-            .then(if (selected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(6.dp)) else Modifier)
-            .clickable(onClick = onClick),
+            .border(2.dp, borderColor, RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = "${AppState.shiftLabel(shift)}, $label" },
         contentAlignment = Alignment.Center
     ) {
-        Text(label, fontSize = 11.sp, textAlign = TextAlign.Center, color = Color.Black)
+        Text(label, fontSize = 10.sp, textAlign = TextAlign.Center, color = Ink)
     }
 }
 

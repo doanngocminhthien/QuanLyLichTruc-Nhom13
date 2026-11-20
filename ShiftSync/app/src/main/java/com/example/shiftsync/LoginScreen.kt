@@ -2,19 +2,27 @@
 
 package com.example.shiftsync
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -27,9 +35,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -39,49 +49,69 @@ fun LoginScreen(onRegister: () -> Unit) {
     var password by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
 
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally
+    Box(
+        Modifier.fillMaxSize().background(Cream).verticalScroll(rememberScrollState()),
+        contentAlignment = Alignment.TopCenter
     ) {
-        Text("🗓️", fontSize = 56.sp)
-        Text("ShiftSync", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-        Text(
-            "Quản lý ca làm cho sinh viên đi làm thêm",
-            textAlign = TextAlign.Center,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(24.dp))
-        OutlinedTextField(
-            value = username, onValueChange = { username = it },
-            label = { Text("Tên đăng nhập") }, singleLine = true, modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
-            value = password, onValueChange = { password = it },
-            label = { Text("Mật khẩu") }, singleLine = true,
-            visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth()
-        )
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
-        Spacer(Modifier.height(16.dp))
-        Button(
-            onClick = {
-                error = if (AppState.login(username, password)) null else "Sai tên đăng nhập hoặc mật khẩu."
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("Đăng nhập") }
-
-        TextButton(onClick = onRegister) { Text("Tạo tài khoản nhân viên") }
-        Spacer(Modifier.height(24.dp))
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Tài khoản demo (mật khẩu: 123)", fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AssistChip(onClick = { username = "admin"; password = "123" }, label = { Text("admin") })
-                    AssistChip(onClick = { username = "an"; password = "123" }, label = { Text("an") })
-                    AssistChip(onClick = { username = "binh"; password = "123" }, label = { Text("binh") })
+        Column(
+            Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.background(Mint, RoundedCornerShape(10.dp)).padding(7.dp)) {
+                    PixelIcon(PixelGlyph.CALENDAR, Ink)
                 }
-                Text("admin = Quản lý ca · an, binh, chi, dung = Nhân viên", fontSize = 12.sp)
+                Text("ShiftSync", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            }
+            Image(
+                painter = painterResource(R.drawable.shift_cafe_pixel),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxWidth().aspectRatio(1.9f).clip(MaterialTheme.shapes.extraLarge)
+            )
+            Card(
+                modifier = Modifier.fillMaxWidth().border(1.dp, Line, MaterialTheme.shapes.large),
+                shape = MaterialTheme.shapes.large,
+                colors = CardDefaults.cardColors(containerColor = Paper)
+            ) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Đăng nhập", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(
+                        value = username, onValueChange = { username = it },
+                        label = { Text("Tên đăng nhập") }, singleLine = true,
+                        shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = password, onValueChange = { password = it },
+                        label = { Text("Mật khẩu") }, singleLine = true,
+                        visualTransformation = PasswordVisualTransformation(),
+                        shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()
+                    )
+                    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    Button(
+                        onClick = {
+                            error = if (AppState.login(username, password)) null else "Sai tên đăng nhập hoặc mật khẩu."
+                        },
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.fillMaxWidth().height(50.dp)
+                    ) { Text("Đăng nhập", fontWeight = FontWeight.SemiBold) }
+                    TextButton(onClick = onRegister, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                        Text("Tạo tài khoản nhân viên")
+                    }
+                }
+            }
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = Mint)
+            ) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                    Text("Tài khoản demo · Mật khẩu 123", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AssistChip(onClick = { username = "admin"; password = "123" }, label = { Text("admin") })
+                        AssistChip(onClick = { username = "an"; password = "123" }, label = { Text("an") })
+                        AssistChip(onClick = { username = "binh"; password = "123" }, label = { Text("binh") })
+                    }
+                }
             }
         }
     }
