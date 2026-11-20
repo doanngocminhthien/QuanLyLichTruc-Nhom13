@@ -39,11 +39,11 @@ data class Shift(
 enum class SwapStatus { WAIT_PEER, WAIT_ADMIN, APPROVED, REJECTED_PEER, REJECTED_ADMIN }
 
 fun SwapStatus.label(): String = when (this) {
-    SwapStatus.WAIT_PEER -> "⏳ Chờ đồng nghiệp trả lời"
-    SwapStatus.WAIT_ADMIN -> "⏳ Chờ quản lý duyệt"
-    SwapStatus.APPROVED -> "✅ Đã được duyệt"
-    SwapStatus.REJECTED_PEER -> "❌ Đồng nghiệp từ chối"
-    SwapStatus.REJECTED_ADMIN -> "❌ Quản lý từ chối / hủy"
+    SwapStatus.WAIT_PEER -> "Chờ đồng nghiệp trả lời"
+    SwapStatus.WAIT_ADMIN -> "Chờ quản lý duyệt"
+    SwapStatus.APPROVED -> "Đã được duyệt"
+    SwapStatus.REJECTED_PEER -> "Đồng nghiệp từ chối"
+    SwapStatus.REJECTED_ADMIN -> "Quản lý từ chối / hủy"
 }
 
 data class SwapRequest(

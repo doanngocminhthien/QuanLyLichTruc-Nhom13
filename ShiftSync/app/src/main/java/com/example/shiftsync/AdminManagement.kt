@@ -6,7 +6,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -24,28 +23,30 @@ fun AnnouncementPanel() {
     val chosen = available.firstOrNull { it.id == choice }
     val count = if (forShift) chosen?.staff?.count { it in staff } ?: 0 else staff.size
 
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Gửi thông báo", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(!forShift, { forShift = false; feedback = "" }, { Text("Tất cả") })
-                FilterChip(forShift, { forShift = true; feedback = "" }, { Text("Theo ca") })
-            }
-            if (forShift) {
-                OutlinedButton(onClick = { picking = true }, enabled = available.isNotEmpty()) {
-                    Text(chosen?.let(AppState::shiftLabel) ?: "Chọn ca")
+    PixelPanel {
+                PixelHeading("Gửi thông báo", PixelGlyph.BELL)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(!forShift, { forShift = false; feedback = "" }, { Text("Tất cả") })
+                    FilterChip(forShift, { forShift = true; feedback = "" }, { Text("Theo ca") })
                 }
-                if (available.isEmpty()) Text("Chưa có ca từ hôm nay đã được phân người.")
-            }
-            Text("$count nhân viên nhận thông báo")
-            OutlinedTextField(
-                message, { message = it.take(500); feedback = "" }, Modifier.fillMaxWidth(),
-                label = { Text("Nội dung") }, supportingText = { Text("${message.length}/500") },
-                minLines = 2, maxLines = 5
-            )
-            Button(onClick = { confirming = true }, enabled = count > 0 && message.isNotBlank()) { Text("Gửi thông báo") }
-            if (feedback.isNotBlank()) Text(feedback)
-        }
+                if (forShift) {
+                    OutlinedButton(onClick = { picking = true }, enabled = available.isNotEmpty()) {
+                        Text(chosen?.let(AppState::shiftLabel) ?: "Chọn ca")
+                    }
+                    if (available.isEmpty()) Text("Chưa có ca từ hôm nay đã được phân người.")
+                }
+                Text("$count nhân viên nhận thông báo")
+                OutlinedTextField(
+                    message, { message = it.take(500); feedback = "" }, Modifier.fillMaxWidth(),
+                    label = { Text("Nội dung") }, supportingText = { Text("${message.length}/500") },
+                    minLines = 2, maxLines = 5
+                )
+                Button(
+                    onClick = { confirming = true },
+                    enabled = count > 0 && message.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Gửi thông báo") }
+                if (feedback.isNotBlank()) Text(feedback)
     }
 
     if (picking) AlertDialog(
@@ -84,23 +85,21 @@ fun EmployeePanel() {
     var rate by remember { mutableStateOf("") }
     var grant by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Nhân viên & lương theo giờ", style = MaterialTheme.typography.titleMedium)
-            OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Tìm tên hoặc tài khoản") }, singleLine = true)
-            val matches = AppState.users.filter {
-                it.role == Role.STAFF && (it.name.contains(query.trim(), true) || it.id.contains(query.trim(), true))
-            }
-            if (matches.isEmpty()) Text("Không tìm thấy nhân viên.")
-            matches.forEach { user ->
-                OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
-                    employee = user
-                    rate = user.hourlyRate.toString()
-                    grant = false
-                    error = null
-                }) { Text("${user.name} · ${user.hourlyRate} đ/giờ") }
-            }
-        }
+    PixelPanel {
+                PixelHeading("Nhân viên & lương theo giờ", PixelGlyph.SETTINGS, color = Peach)
+                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Tìm tên hoặc tài khoản") }, singleLine = true)
+                val matches = AppState.users.filter {
+                    it.role == Role.STAFF && (it.name.contains(query.trim(), true) || it.id.contains(query.trim(), true))
+                }
+                if (matches.isEmpty()) Text("Không tìm thấy nhân viên.")
+                matches.forEach { user ->
+                    OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
+                        employee = user
+                        rate = user.hourlyRate.toString()
+                        grant = false
+                        error = null
+                    }) { Text("${user.name} · ${user.hourlyRate} đ/giờ") }
+                }
     }
     employee?.let { user ->
         AlertDialog(

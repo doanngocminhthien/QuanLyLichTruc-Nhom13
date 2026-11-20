@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -40,8 +40,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 @Composable
 fun LoginScreen(onRegister: () -> Unit) {
@@ -127,30 +127,48 @@ fun RegisterScreen(onBack: () -> Unit) {
     var error by remember { mutableStateOf<String?>(null) }
 
     androidx.activity.compose.BackHandler(onBack = onBack)
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+    Box(
+        Modifier.fillMaxSize().background(Cream).verticalScroll(rememberScrollState()),
+        contentAlignment = Alignment.TopCenter
     ) {
-        Text("Tạo tài khoản", style = MaterialTheme.typography.headlineMedium)
-        Text("Tài khoản nhân viên dùng để đăng ký ca, xem lịch và chấm công.")
-        OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Họ và tên") }, singleLine = true)
-        OutlinedTextField(username, { username = it }, Modifier.fillMaxWidth(), label = { Text("Tên đăng nhập") }, singleLine = true)
-        OutlinedTextField(password, { password = it }, Modifier.fillMaxWidth(), label = { Text("Mật khẩu (ít nhất 8 ký tự)") },
-            singleLine = true, visualTransformation = PasswordVisualTransformation())
-        OutlinedTextField(confirm, { confirm = it }, Modifier.fillMaxWidth(), label = { Text("Xác nhận mật khẩu") },
-            singleLine = true, visualTransformation = PasswordVisualTransformation())
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        Button(
-            modifier = Modifier.fillMaxWidth(),
-            onClick = {
-                error = if (password != confirm) "Hai mật khẩu chưa khớp."
-                else AppState.register(name, username, password)
-                if (error == null) {
-                    android.widget.Toast.makeText(context, "Đã tạo tài khoản. Bạn có thể đăng nhập.", android.widget.Toast.LENGTH_SHORT).show()
-                    onBack()
-                }
+        Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            TextButton(onClick = onBack) { Text("‹ Quay lại đăng nhập") }
+            PixelPanel {
+                PixelHeading("Tạo tài khoản", PixelGlyph.BOOK, "Tài khoản dành cho nhân viên", Peach)
+                OutlinedTextField(
+                    name, { name = it }, Modifier.fillMaxWidth(),
+                    label = { Text("Họ và tên") }, singleLine = true
+                )
+                OutlinedTextField(
+                    username, { username = it }, Modifier.fillMaxWidth(),
+                    label = { Text("Tên đăng nhập") }, singleLine = true
+                )
+                OutlinedTextField(
+                    password, { password = it }, Modifier.fillMaxWidth(),
+                    label = { Text("Mật khẩu") }, supportingText = { Text("Ít nhất 8 ký tự") },
+                    singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                )
+                OutlinedTextField(
+                    confirm, { confirm = it }, Modifier.fillMaxWidth(),
+                    label = { Text("Xác nhận mật khẩu") },
+                    singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                )
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                Button(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.small,
+                    onClick = {
+                        error = if (password != confirm) "Hai mật khẩu chưa khớp."
+                        else AppState.register(name, username, password)
+                        if (error == null) {
+                            android.widget.Toast.makeText(context, "Đã tạo tài khoản. Bạn có thể đăng nhập.", android.widget.Toast.LENGTH_SHORT).show()
+                            onBack()
+                        }
+                    }
+                ) { Text("Đăng ký") }
             }
-        ) { Text("Đăng ký") }
-        TextButton(onClick = onBack) { Text("Quay lại đăng nhập") }
+        }
     }
 }

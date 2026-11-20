@@ -3,10 +3,12 @@
 package com.example.shiftsync
 
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,10 +16,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -27,7 +29,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -49,40 +50,43 @@ fun SwapScreen(user: User) {
         .take(40)
 
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Gửi yêu cầu đổi ca", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-        Text("Luồng: bạn gửi → đồng nghiệp chấp nhận/từ chối → quản lý duyệt cuối.", fontSize = 12.sp, color = Color.Gray)
-
-        Text("Ca của tôi muốn đổi:")
-        PickerDropdown(
-            label = myPick?.let { AppState.shiftById(it) }?.let { AppState.shiftLabel(it) } ?: "Chọn ca của bạn ▾",
-            options = mine, text = { AppState.shiftLabel(it) }, onPick = { myPick = it.id }
-        )
-        Text("Ca của đồng nghiệp muốn nhận:")
-        PickerDropdown(
-            label = theirPick?.let { (sid, u) -> AppState.shiftById(sid)?.let { "${AppState.userName(u)} · ${AppState.shiftLabel(it)}" } }
-                ?: "Chọn ca của đồng nghiệp ▾",
-            options = theirs,
-            text = { (sid, u) -> AppState.shiftById(sid)?.let { "${AppState.userName(u)} · ${AppState.shiftLabel(it)}" } ?: "" },
-            onPick = { theirPick = it }
-        )
-        Button(
-            enabled = myPick != null && theirPick != null,
-            onClick = {
-                val err = AppState.createSwap(user.id, theirPick!!.second, myPick!!, theirPick!!.first)
-                if (err != null) alertMsg = err else {
-                    myPick = null; theirPick = null
-                    Toast.makeText(ctx, "Đã gửi yêu cầu đổi ca", Toast.LENGTH_SHORT).show()
-                }
-            },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("Gửi yêu cầu đổi ca") }
+        PixelPanel {
+            PixelHeading("Yêu cầu mới", PixelGlyph.SWAP, "Đồng nghiệp đồng ý trước khi quản lý duyệt.", Peach)
+            Text("Ca bạn đổi đi", style = MaterialTheme.typography.labelLarge)
+            PickerDropdown(
+                label = myPick?.let(AppState::shiftById)?.let(AppState::shiftLabel) ?: "Chọn ca của bạn ▾",
+                options = mine, text = AppState::shiftLabel, onPick = { myPick = it.id }
+            )
+            Text("Ca bạn muốn nhận", style = MaterialTheme.typography.labelLarge)
+            PickerDropdown(
+                label = theirPick?.let { (sid, u) -> AppState.shiftById(sid)?.let { "${AppState.userName(u)} · ${AppState.shiftLabel(it)}" } }
+                    ?: "Chọn ca của đồng nghiệp ▾",
+                options = theirs,
+                text = { (sid, u) -> AppState.shiftById(sid)?.let { "${AppState.userName(u)} · ${AppState.shiftLabel(it)}" }.orEmpty() },
+                onPick = { theirPick = it }
+            )
+            Button(
+                enabled = myPick != null && theirPick != null,
+                onClick = {
+                    val from = myPick ?: return@Button
+                    val (toShift, colleague) = theirPick ?: return@Button
+                    val error = AppState.createSwap(user.id, colleague, from, toShift)
+                    if (error != null) alertMsg = error else {
+                        myPick = null
+                        theirPick = null
+                        Toast.makeText(ctx, "Đã gửi yêu cầu đổi ca", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Gửi yêu cầu đổi ca") }
+        }
 
         Text("Yêu cầu liên quan đến tôi", fontWeight = FontWeight.Bold, fontSize = 16.sp)
         val list = AppState.swaps.filter { it.fromUser == user.id || it.toUser == user.id }
-        if (list.isEmpty()) Text("Chưa có yêu cầu nào.", color = Color.Gray)
+        if (list.isEmpty()) PixelEmpty("Chưa có yêu cầu nào.", PixelGlyph.SWAP)
         list.forEach { r ->
             SwapCard(r) {
                 if (r.toUser == user.id && r.status == SwapStatus.WAIT_PEER) {
@@ -98,7 +102,7 @@ fun SwapScreen(user: User) {
     alertMsg?.let { msg ->
         AlertDialog(
             onDismissRequest = { alertMsg = null },
-            title = { Text("⚠️ Không thể gửi") },
+            title = { Text("Không thể gửi yêu cầu") },
             text = { Text(msg) },
             confirmButton = { TextButton(onClick = { alertMsg = null }) { Text("Đã hiểu") } }
         )
@@ -123,13 +127,38 @@ private fun <T> PickerDropdown(label: String, options: List<T>, text: (T) -> Str
 fun SwapCard(r: SwapRequest, actions: @Composable () -> Unit = {}) {
     val a = AppState.shiftById(r.fromShiftId)
     val b = AppState.shiftById(r.toShiftId)
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("${AppState.userName(r.fromUser)} ⇄ ${AppState.userName(r.toUser)}", fontWeight = FontWeight.Bold)
-            if (a != null) Text("${AppState.userName(r.fromUser)}: ${AppState.shiftLabel(a)}", fontSize = 12.sp)
-            if (b != null) Text("${AppState.userName(r.toUser)}: ${AppState.shiftLabel(b)}", fontSize = 12.sp)
-            Text(r.status.label(), fontSize = 13.sp)
-            actions()
+    val color = when (r.status) {
+        SwapStatus.WAIT_PEER, SwapStatus.WAIT_ADMIN -> Peach
+        SwapStatus.APPROVED -> Mint
+        SwapStatus.REJECTED_PEER, SwapStatus.REJECTED_ADMIN -> MaterialTheme.colorScheme.errorContainer
+    }
+    PixelPanel {
+        PixelHeading(r.status.label(), if (r.status == SwapStatus.APPROVED) PixelGlyph.APPROVAL else PixelGlyph.SWAP, color = color)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (maxWidth >= 248.dp) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SwapShift("Người gửi", r.fromUser, a, Modifier.weight(1f))
+                    SwapShift("Đồng nghiệp", r.toUser, b, Modifier.weight(1f))
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SwapShift("Người gửi", r.fromUser, a, Modifier.fillMaxWidth())
+                    SwapShift("Đồng nghiệp", r.toUser, b, Modifier.fillMaxWidth())
+                }
+            }
         }
+        actions()
+    }
+}
+
+@Composable
+private fun SwapShift(label: String, userId: String, shift: Shift?, modifier: Modifier) {
+    Column(
+        modifier.background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.small).padding(9.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(label, style = MaterialTheme.typography.labelSmall)
+        Text(AppState.userName(userId), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+        Text(shift?.let(AppState::shiftLabel) ?: "Ca không còn trong lịch", style = MaterialTheme.typography.bodySmall)
     }
 }
