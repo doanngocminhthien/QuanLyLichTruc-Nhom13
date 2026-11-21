@@ -190,6 +190,20 @@ object AppState {
         save()
     }
 
+    internal fun saveBusyTimetable(uid: String, cells: Set<TimetableCell>) {
+        val prefix = "$uid|"
+        val previous = busy.filter { it.startsWith(prefix) }
+        busy.removeAll(previous.toSet())
+        busy.addAll(cells.map { "$uid|${it.day}|${it.slot}" })
+        try {
+            save()
+        } catch (exception: Exception) {
+            busy.removeAll { it.startsWith(prefix) }
+            busy.addAll(previous)
+            throw exception
+        }
+    }
+
     // ---------- Đăng ký / phân ca ----------
     /** Trả về thông báo lỗi, hoặc null nếu hợp lệ. */
     fun checkRegister(uid: String, s: Shift, checkLimit: Boolean = true): String? {

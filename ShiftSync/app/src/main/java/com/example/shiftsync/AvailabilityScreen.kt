@@ -2,12 +2,7 @@
 
 package com.example.shiftsync
 
-import android.graphics.BitmapFactory
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -19,12 +14,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -46,8 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -65,18 +56,6 @@ fun AvailabilityScreen(user: User) {
     val selected = remember { mutableStateListOf<Int>() }
     var alertMsg by remember { mutableStateOf<String?>(null) }
     val limit = AppState.weeklyLimit
-
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) {
-            val opts = BitmapFactory.Options().apply { inSampleSize = 4 }
-            val result = runCatching {
-                val bitmap = ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
-                    ?: error("Ảnh không hợp lệ")
-                AppState.saveTimetable(user.id, bitmap)
-            }
-            if (result.isFailure) alertMsg = "Không thể mở hoặc lưu ảnh thời khóa biểu."
-        }
-    }
 
     val week = AppState.mondayOf(today).plusWeeks(weekOffset.toLong())
     LaunchedEnsure(week)
@@ -136,26 +115,7 @@ fun AvailabilityScreen(user: User) {
             }
         }
 
-        PixelPanel {
-                    PixelHeading("Ảnh thời khóa biểu", PixelGlyph.CAMERA, color = Peach)
-                    OutlinedButton(onClick = {
-                        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    }) { Text("Chọn ảnh từ thư viện") }
-                    AppState.timetableImages[user.id]?.let { bmp ->
-                        Image(
-                            bitmap = bmp.asImageBitmap(), contentDescription = "Ảnh thời khóa biểu",
-                            modifier = Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(8.dp)),
-                            contentScale = ContentScale.Fit
-                        )
-                        Button(onClick = {
-                            // DEMO: giả lập OCR bằng dữ liệu mẫu. Bản thật: dùng ML Kit Text Recognition.
-                            listOf(1 to 0, 2 to 1, 3 to 0, 4 to 1, 5 to 0).forEach { (d, s) -> AppState.setBusy(user.id, d, s, true) }
-                            selected.clear()
-                            Toast.makeText(ctx, "Đã điền lịch mẫu", Toast.LENGTH_SHORT).show()
-                        }) { Text("Điền lịch mẫu") }
-                        Text("Đối chiếu ảnh rồi đánh dấu lịch học thực tế ở bảng trên.", style = MaterialTheme.typography.bodySmall)
-                    }
-        }
+        TimetableImportPanel(user, onApplied = { selected.clear() })
 
         PixelPanel {
             PixelHeading("Ca có thể làm", PixelGlyph.CALENDAR)
