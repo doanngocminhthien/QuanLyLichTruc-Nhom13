@@ -2,6 +2,7 @@
 <resources>
     <style name="Theme.ShiftSync.Base" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">#FFF8EB</item>
+        <item name="android:windowDisablePreview">true</item>
         <item name="android:statusBarColor">#FFF8EB</item>
         <item name="android:navigationBarColor">#173D38</item>
         <item name="android:windowLightStatusBar">true</item>

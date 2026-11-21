@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.ShiftSync" parent="Theme.ShiftSync.Base">
+        <item name="android:navigationBarColor">#FFFDF7</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowSplashScreenBackground">#FFF8EB</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/pixel_calendar_mark</item>
+    </style>
+</resources>
