@@ -1,8 +1,5 @@
 package com.example.shiftsync
 
-import android.content.ClipData
-import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -22,7 +19,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,60 +26,51 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import java.io.File
-
-private class CaptureTimetable : ActivityResultContracts.TakePicture() {
-    override fun createIntent(context: Context, input: Uri): Intent =
-        super.createIntent(context, input).apply {
-            clipData = ClipData.newRawUri("Ảnh thời khóa biểu", input)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-        }
-}
 
 @Composable
 internal fun TimetableImportPanel(user: User, onApplied: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val directory = remember(context) { File(context.cacheDir, "timetable-capture") }
-    var captureName by rememberSaveable { mutableStateOf<String?>(null) }
     var scanning by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var draft by remember { mutableStateOf<Set<TimetableCell>?>(null) }
 
-    fun readImage(uri: Uri, temporary: File? = null) {
+    fun readImage(uri: Uri) {
         scanning = true
         message = null
         scope.launch {
             try {
                 val bitmap = loadTimetableImage(context, uri)
-                AppState.saveTimetable(user.id, bitmap)
-                val detected = recognizeTimetable(bitmap)
-                if (detected == null) {
-                    message = "Chưa đọc rõ bảng UIT. Hãy thử ảnh chụp thẳng, đủ cột thứ và hàng tiết, hoặc đánh dấu thủ công."
-                } else {
-                    val alreadyBusy = (1..7).flatMap { day ->
-                        SLOTS.filter { AppState.isBusyDow(user.id, day, it.index) }
-                            .map { TimetableCell(day, it.index) }
+                when (val result = recognizeTimetable(bitmap)) {
+                    TimetableReadResult.Unsupported -> {
+                        message = "Không tìm thấy thời khóa biểu UIT trong ảnh. Hãy chọn ảnh bảng lịch có cột thứ và hàng tiết."
                     }
-                    draft = detected + alreadyBusy
+                    TimetableReadResult.Incomplete -> {
+                        message = "Ảnh thời khóa biểu thiếu hoặc mờ thông tin. Hãy chọn ảnh rõ, đủ các cột thứ và toàn bộ hàng tiết kèm giờ."
+                    }
+                    is TimetableReadResult.Ready -> {
+                        AppState.saveTimetable(user.id, bitmap)
+                        val alreadyBusy = (1..7).flatMap { day ->
+                            SLOTS.filter { AppState.isBusyDow(user.id, day, it.index) }
+                                .map { TimetableCell(day, it.index) }
+                        }
+                        draft = result.cells + alreadyBusy
+                    }
                 }
             } catch (cancel: CancellationException) {
                 throw cancel
             } catch (_: Exception) {
-                message = "Không thể mở, lưu hoặc đọc ảnh này. Hãy thử chụp lại hoặc chọn ảnh khác."
+                message = "Không thể xử lý tệp ảnh. Hãy chọn lại ảnh hoặc thử tệp khác."
             } finally {
                 scanning = false
-                temporary?.delete()
             }
         }
     }
@@ -91,35 +78,11 @@ internal fun TimetableImportPanel(user: User, onApplied: () -> Unit) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) readImage(uri)
     }
-    val camera = rememberLauncherForActivityResult(remember { CaptureTimetable() }) { saved ->
-        val file = captureName?.let { File(directory, it) }
-        captureName = null
-        if (saved && file != null) {
-            readImage(FileProvider.getUriForFile(context, "${context.packageName}.timetable", file), file)
-        } else {
-            file?.delete()
-        }
-    }
 
     PixelPanel {
-        PixelHeading("Ảnh thời khóa biểu", PixelGlyph.CAMERA, "Mẫu bảng theo thứ và tiết của UIT", Peach)
+        PixelHeading("Ảnh thời khóa biểu", PixelGlyph.CALENDAR, "Mẫu bảng theo thứ và tiết của UIT", Peach)
         Button(
-            enabled = !scanning && captureName == null,
-            onClick = {
-                try {
-                    directory.mkdirs()
-                    val file = File.createTempFile("timetable-", ".jpg", directory)
-                    captureName = file.name
-                    camera.launch(FileProvider.getUriForFile(context, "${context.packageName}.timetable", file))
-                } catch (_: Exception) {
-                    captureName?.let { File(directory, it).delete() }
-                    captureName = null
-                    message = "Không thể mở camera. Bạn có thể chọn ảnh từ thư viện."
-                }
-            }
-        ) { Text("Chụp ảnh thời khóa biểu") }
-        OutlinedButton(
-            enabled = !scanning && captureName == null,
+            enabled = !scanning,
             onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
         ) { Text("Chọn ảnh từ thư viện") }
         if (scanning) {

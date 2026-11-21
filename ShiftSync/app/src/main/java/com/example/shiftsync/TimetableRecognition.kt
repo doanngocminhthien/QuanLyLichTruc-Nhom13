@@ -53,7 +53,7 @@ internal suspend fun loadTimetableImage(context: Context, uri: Uri): Bitmap = wi
     bitmap
 }
 
-internal suspend fun recognizeTimetable(bitmap: Bitmap): Set<TimetableCell>? = withContext(Dispatchers.Default) {
+internal suspend fun recognizeTimetable(bitmap: Bitmap): TimetableReadResult = withContext(Dispatchers.Default) {
     val scale = (2400f / maxOf(bitmap.width, bitmap.height)).coerceIn(1f, 2.5f)
     val input = if (scale > 1.05f) {
         Bitmap.createScaledBitmap(bitmap, (bitmap.width * scale).roundToInt(), (bitmap.height * scale).roundToInt(), true)
