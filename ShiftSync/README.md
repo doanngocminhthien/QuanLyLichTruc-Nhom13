@@ -13,6 +13,12 @@
 
 Mật khẩu chung là `123`. Admin là `admin`. Nhân viên demo là `an`, `binh`, `chi` và `dung`. Tài khoản tự đăng ký có vai trò Nhân viên. Admin cấp quyền quản lý trong **Cài đặt → Nhân viên & lương theo giờ**.
 
+## Cơ sở dữ liệu và nâng cấp từ bản 1.0
+
+ShiftSync 1.1 tự tạo `shiftsync.db` bằng SQLite trong vùng dữ liệu riêng của ứng dụng. App sử dụng [schema.sql](database/schema.sql). Không cần cài SQL Server, mở SSMS hay chạy file SQL trước khi mở app.
+
+Để giữ dữ liệu cũ, cài đè bản mới lên bản 1.0 có cùng mã ứng dụng và chữ ký. Lần mở đầu tiên sẽ nhập tài khoản, ca làm, lịch bận, yêu cầu đổi ca, thông báo và bản ghi chấm công. Ảnh thời khóa biểu và ảnh chấm công tiếp tục được đọc từ thư mục ảnh cũ. Các tệp lưu trữ cũ được giữ lại trên thiết bị sau khi nhập.
+
 ## Kịch bản kiểm thử
 
 | Luồng | Cách kiểm tra và kết quả mong đợi |
