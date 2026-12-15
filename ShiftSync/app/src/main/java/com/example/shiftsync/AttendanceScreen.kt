@@ -177,12 +177,14 @@ fun AttendanceScreen(user: User) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(record.time.format(DATETIME_FMT))
-                    Image(
-                        bitmap = record.photo.asImageBitmap(),
-                        contentDescription = "Ảnh chấm công đã lưu",
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
-                        contentScale = ContentScale.Fit
-                    )
+                    record.photo?.let { photo ->
+                        Image(
+                            bitmap = photo.asImageBitmap(),
+                            contentDescription = "Ảnh chấm công đã lưu",
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp),
+                            contentScale = ContentScale.Fit
+                        )
+                    }
                 }
             },
             confirmButton = { TextButton(onClick = { zoom = null }) { Text("Đóng") } }
@@ -236,13 +238,17 @@ private fun PhotoSlot(
                 Text(if (entering) "Chụp vào ca" else "Chụp cuối ca")
             }
         } else {
-            Image(
-                bitmap = record.photo.asImageBitmap(),
-                contentDescription = label,
-                modifier = Modifier.fillMaxWidth().aspectRatio(1.5f).clip(shape)
-                    .clickable(onClickLabel = "Xem ảnh lớn") { onView(record) },
-                contentScale = ContentScale.Crop
-            )
+            if (record.photo == null) {
+                Text("Không tìm thấy tệp ảnh", style = MaterialTheme.typography.bodySmall)
+            } else {
+                Image(
+                    bitmap = record.photo.asImageBitmap(),
+                    contentDescription = label,
+                    modifier = Modifier.fillMaxWidth().aspectRatio(1.5f).clip(shape)
+                        .clickable(onClickLabel = "Xem ảnh lớn") { onView(record) },
+                    contentScale = ContentScale.Crop
+                )
+            }
             Text(record.time.format(DATETIME_FMT), style = MaterialTheme.typography.bodySmall)
         }
     }

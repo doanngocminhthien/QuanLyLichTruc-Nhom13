@@ -68,6 +68,6 @@ data class Attendance(
     val userId: String,
     val shiftId: Int,
     val isCheckIn: Boolean,
-    val photo: Bitmap,
+    val photo: Bitmap?,
     val time: LocalDateTime
 )
