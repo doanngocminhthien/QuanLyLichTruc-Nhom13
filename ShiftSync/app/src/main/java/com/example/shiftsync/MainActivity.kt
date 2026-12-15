@@ -3,6 +3,7 @@
 package com.example.shiftsync
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
@@ -23,25 +24,57 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        AppState.initialize(this)
         setContent {
             ShiftSyncTheme {
-                Surface(Modifier.fillMaxSize()) { AppRoot() }
+                Surface(Modifier.fillMaxSize()) { OpenApp() }
+            }
+        }
+    }
+
+    @Composable
+    private fun OpenApp() {
+        var ready by remember { mutableStateOf(false) }
+        var failed by remember { mutableStateOf(false) }
+        var attempt by remember { mutableIntStateOf(0) }
+
+        LaunchedEffect(attempt) {
+            try {
+                AppState.initialize(this@MainActivity)
+                ready = true
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.e("ShiftSync", "Cannot open the local database", error)
+                failed = true
+            }
+        }
+
+        if (ready) {
+            AppRoot()
+        } else {
+            Box(contentAlignment = Alignment.Center) {
+                Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(if (failed) "Không mở được dữ liệu trên thiết bị." else "Đang mở dữ liệu…")
+                    if (failed) TextButton(onClick = { failed = false; attempt++ }) { Text("Thử lại") }
+                }
             }
         }
     }

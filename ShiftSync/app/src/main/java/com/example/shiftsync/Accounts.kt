@@ -9,7 +9,7 @@ import java.security.SecureRandom
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
-internal class Accounts(context: Context) {
+internal class LegacyAccounts(context: Context) {
     private val preferences = context.getSharedPreferences("accounts", Context.MODE_PRIVATE)
 
     fun load(): List<User> {
@@ -20,15 +20,6 @@ internal class Accounts(context: Context) {
                 Role.valueOf(row.getString("role")), row.getInt("rate"))
         }
     }
-
-    fun save(users: List<User>) {
-        val rows = JSONArray()
-        users.forEach { user ->
-            rows.put(JSONObject().put("id", user.id).put("name", user.name)
-                .put("password", user.password).put("role", user.role.name).put("rate", user.hourlyRate))
-        }
-        preferences.edit().putString("users", rows.toString()).apply()
-    }
 }
 
 internal fun hashPassword(password: String): String {
@@ -38,7 +29,6 @@ internal fun hashPassword(password: String): String {
 }
 
 internal fun passwordMatches(password: String, stored: String): Boolean {
-    if (':' !in stored) return password == stored // Built-in demo accounts.
     val salt = Base64.decode(stored.substringBefore(':'), Base64.NO_WRAP)
     val expected = Base64.decode(stored.substringAfter(':'), Base64.NO_WRAP)
     return MessageDigest.isEqual(expected, derivePassword(password, salt))

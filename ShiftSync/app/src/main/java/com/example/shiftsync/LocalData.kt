@@ -7,22 +7,35 @@ import android.util.AtomicFile
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.time.LocalDate
 import java.time.LocalDateTime
 
+internal data class WorkData(
+    val weeklyLimit: Int,
+    val busy: List<String>,
+    val shifts: List<Shift>,
+    val swaps: List<SwapRequest>,
+    val notifications: List<AppNotification>,
+    val attendance: List<Attendance>
+)
+
 internal class LocalData(context: Context) {
-    private val images = File(context.filesDir, "images").apply { mkdirs() }
-    private val snapshot = AtomicFile(File(context.filesDir, "shifts.json"))
+    private val files = context.filesDir
+    private val legacySnapshot = AtomicFile(File(files, "shifts.json"))
 
-    private fun rows(vararg fields: Any) = JSONArray(fields.toList())
-    private fun JSONArray.objects() = (0 until length()).map(::getJSONArray)
-    private fun JSONArray.strings() = (0 until length()).map(::getString)
+    fun timetablePath(uid: String) = "images/tkb-$uid.jpg"
+    fun attendancePath(id: Int) = "images/attendance-$id.jpg"
 
-    private fun writeImage(name: String, bitmap: Bitmap) {
-        val file = AtomicFile(File(images, name))
+    fun saveImage(path: String, bitmap: Bitmap) {
+        val target = File(files, path)
+        target.parentFile?.mkdirs()
+        val file = AtomicFile(target)
         val output = file.startWrite()
         try {
-            check(bitmap.compress(Bitmap.CompressFormat.JPEG, 90, output))
+            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 90, output)) {
+                throw IOException("Cannot encode JPEG")
+            }
             file.finishWrite(output)
         } catch (error: Exception) {
             file.failWrite(output)
@@ -30,59 +43,35 @@ internal class LocalData(context: Context) {
         }
     }
 
-    fun saveTimetable(uid: String, bitmap: Bitmap) = writeImage("tkb-$uid.jpg", bitmap)
-    fun savePhoto(id: Int, bitmap: Bitmap) = writeImage("attendance-$id.jpg", bitmap)
-    private fun image(name: String) = BitmapFactory.decodeFile(File(images, name).path)
+    fun loadImage(path: String): Bitmap? = BitmapFactory.decodeFile(File(files, path).path)
 
-    fun save() = with(AppState) {
-        val data = JSONObject()
-            .put("limit", weeklyLimit)
-            .put("busy", JSONArray(busy.toList()))
-            .put("shifts", JSONArray(shifts.map { rows(it.id, it.date.toString(), it.slot, it.capacity, JSONArray(it.staff)) }))
-            .put("swaps", JSONArray(swaps.map { rows(it.id, it.fromUser, it.toUser, it.fromShiftId, it.toShiftId, it.status.name) }))
-            .put("notifications", JSONArray(notifications.map { rows(it.id, it.userId, it.text, it.time.toString(), it.read) }))
-            .put("attendance", JSONArray(attendance.map { rows(it.id, it.userId, it.shiftId, it.isCheckIn, it.time.toString()) }))
-        val output = snapshot.startWrite()
-        try {
-            output.write(data.toString().toByteArray(Charsets.UTF_8))
-            snapshot.finishWrite(output)
-        } catch (error: Exception) {
-            snapshot.failWrite(output)
-            throw error
-        }
-    }
+    fun hasTimetable(uid: String): Boolean = File(files, timetablePath(uid)).isFile
 
-    fun restore() = with(AppState) {
+    fun readLegacyWork(): WorkData? {
         val data = try {
-            JSONObject(snapshot.readFully().toString(Charsets.UTF_8))
+            JSONObject(legacySnapshot.readFully().toString(Charsets.UTF_8))
         } catch (_: java.io.FileNotFoundException) {
-            null
+            return null
         }
-        if (data != null) {
-            weeklyLimit = data.getInt("limit")
-            busy.replaceWith(data.getJSONArray("busy").strings())
-            shifts.replaceWith(data.getJSONArray("shifts").objects().map {
-                Shift(it.getInt(0), LocalDate.parse(it.getString(1)), it.getInt(2), it.getInt(3), it.getJSONArray(4).strings())
-            })
-            swaps.replaceWith(data.getJSONArray("swaps").objects().map {
-                SwapRequest(it.getInt(0), it.getString(1), it.getString(2), it.getInt(3), it.getInt(4), SwapStatus.valueOf(it.getString(5)))
-            })
-            notifications.replaceWith(data.getJSONArray("notifications").objects().map {
-                AppNotification(it.getInt(0), it.getString(1), it.getString(2), LocalDateTime.parse(it.getString(3)), it.getBoolean(4))
-            })
-            attendance.replaceWith(data.getJSONArray("attendance").objects().mapNotNull {
-                val id = it.getInt(0)
-                val photo = image("attendance-$id.jpg") ?: return@mapNotNull null
-                Attendance(id, it.getString(1), it.getInt(2), it.getBoolean(3), photo, LocalDateTime.parse(it.getString(4)))
-            })
-        }
-        users.forEach { user ->
-            image("tkb-${user.id}.jpg")?.let { timetableImages[user.id] = it }
-        }
+        return WorkData(
+            weeklyLimit = data.getInt("limit"),
+            busy = data.getJSONArray("busy").strings(),
+            shifts = data.getJSONArray("shifts").rows { row ->
+                Shift(row.getInt(0), LocalDate.parse(row.getString(1)), row.getInt(2), row.getInt(3), row.getJSONArray(4).strings())
+            },
+            swaps = data.getJSONArray("swaps").rows { row ->
+                SwapRequest(row.getInt(0), row.getString(1), row.getString(2), row.getInt(3), row.getInt(4), SwapStatus.valueOf(row.getString(5)))
+            },
+            notifications = data.getJSONArray("notifications").rows { row ->
+                AppNotification(row.getInt(0), row.getString(1), row.getString(2), LocalDateTime.parse(row.getString(3)), row.getBoolean(4))
+            },
+            attendance = data.getJSONArray("attendance").rows { row ->
+                Attendance(row.getInt(0), row.getString(1), row.getInt(2), row.getBoolean(3), null, LocalDateTime.parse(row.getString(4)))
+            }
+        )
     }
 
-    private fun <T> MutableList<T>.replaceWith(values: List<T>) {
-        clear()
-        addAll(values)
-    }
+    private fun JSONArray.strings() = List(length(), ::getString)
+
+    private fun <T> JSONArray.rows(parse: (JSONArray) -> T) = List(length()) { parse(getJSONArray(it)) }
 }

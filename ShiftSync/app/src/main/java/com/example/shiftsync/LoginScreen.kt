@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,12 +43,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 
 @Composable
 fun LoginScreen(onRegister: () -> Unit) {
+    val scope = rememberCoroutineScope()
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    var submitting by remember { mutableStateOf(false) }
 
     Box(
         Modifier.fillMaxSize().background(Cream).verticalScroll(rememberScrollState()),
@@ -90,12 +94,21 @@ fun LoginScreen(onRegister: () -> Unit) {
                     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     Button(
                         onClick = {
-                            error = if (AppState.login(username, password)) null else "Sai tên đăng nhập hoặc mật khẩu."
+                            submitting = true
+                            error = null
+                            scope.launch {
+                                try {
+                                    if (!AppState.login(username, password)) error = "Sai tên đăng nhập hoặc mật khẩu."
+                                } finally {
+                                    submitting = false
+                                }
+                            }
                         },
+                        enabled = !submitting,
                         shape = MaterialTheme.shapes.small,
                         modifier = Modifier.fillMaxWidth().height(50.dp)
-                    ) { Text("Đăng nhập", fontWeight = FontWeight.SemiBold) }
-                    TextButton(onClick = onRegister, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    ) { Text(if (submitting) "Đang đăng nhập…" else "Đăng nhập", fontWeight = FontWeight.SemiBold) }
+                    TextButton(onClick = onRegister, enabled = !submitting, modifier = Modifier.align(Alignment.CenterHorizontally)) {
                         Text("Tạo tài khoản nhân viên")
                     }
                 }
@@ -120,19 +133,21 @@ fun LoginScreen(onRegister: () -> Unit) {
 @Composable
 fun RegisterScreen(onBack: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    var submitting by remember { mutableStateOf(false) }
 
-    androidx.activity.compose.BackHandler(onBack = onBack)
+    androidx.activity.compose.BackHandler { if (!submitting) onBack() }
     Box(
         Modifier.fillMaxSize().background(Cream).verticalScroll(rememberScrollState()),
         contentAlignment = Alignment.TopCenter
     ) {
         Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            TextButton(onClick = onBack) { Text("‹ Quay lại đăng nhập") }
+            TextButton(onClick = onBack, enabled = !submitting) { Text("‹ Quay lại đăng nhập") }
             PixelPanel {
                 PixelHeading("Tạo tài khoản", PixelGlyph.BOOK, "Tài khoản dành cho nhân viên", Peach)
                 OutlinedTextField(
@@ -159,15 +174,27 @@ fun RegisterScreen(onBack: () -> Unit) {
                 Button(
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.small,
+                    enabled = !submitting,
                     onClick = {
-                        error = if (password != confirm) "Hai mật khẩu chưa khớp."
-                        else AppState.register(name, username, password)
-                        if (error == null) {
-                            android.widget.Toast.makeText(context, "Đã tạo tài khoản. Bạn có thể đăng nhập.", android.widget.Toast.LENGTH_SHORT).show()
-                            onBack()
+                        if (password != confirm) {
+                            error = "Hai mật khẩu chưa khớp."
+                        } else {
+                            submitting = true
+                            error = null
+                            scope.launch {
+                                try {
+                                    error = AppState.register(name, username, password)
+                                    if (error == null) {
+                                        android.widget.Toast.makeText(context, "Đã tạo tài khoản. Bạn có thể đăng nhập.", android.widget.Toast.LENGTH_SHORT).show()
+                                        onBack()
+                                    }
+                                } finally {
+                                    submitting = false
+                                }
+                            }
                         }
                     }
-                ) { Text("Đăng ký") }
+                ) { Text(if (submitting) "Đang đăng ký…" else "Đăng ký") }
             }
         }
     }

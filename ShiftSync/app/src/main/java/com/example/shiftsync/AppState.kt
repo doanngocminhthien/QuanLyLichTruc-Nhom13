@@ -1,6 +1,7 @@
 package com.example.shiftsync
 
 import android.content.Context
+import android.database.sqlite.SQLiteException
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -11,11 +12,15 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
 
-/** Trạng thái dùng chung trên thiết bị, được lưu bằng Accounts và LocalData. */
+/** Trạng thái dùng chung trên thiết bị, được lưu bằng SQLite. */
 object AppState {
     private val accounts = mutableStateListOf(
         User("admin", "Quản lý Hùng", "123", Role.ADMIN),
@@ -26,40 +31,61 @@ object AppState {
     )
 
     val users: List<User> get() = accounts
-    private lateinit var storage: Accounts
-    private lateinit var dataStore: LocalData
+    private lateinit var database: ShiftSyncDatabase
+    private val initialization = Mutex()
 
-    fun initialize(context: Context) {
-        if (::storage.isInitialized) return
-        storage = Accounts(context.applicationContext)
-        storage.load().takeIf { it.isNotEmpty() }?.let {
-            accounts.clear()
-            accounts.addAll(it)
+    suspend fun initialize(context: Context) = initialization.withLock {
+        if (::database.isInitialized) return@withLock
+        val store = ShiftSyncDatabase(context.applicationContext, users.toList(), workData())
+        try {
+            val data = withContext(Dispatchers.IO) { store.load() }
+            accounts.replaceWith(data.users)
+            weeklyLimit = data.work.weeklyLimit
+            busy.replaceWith(data.work.busy)
+            shifts.replaceWith(data.work.shifts)
+            swaps.replaceWith(data.work.swaps)
+            notifications.replaceWith(data.work.notifications)
+            attendance.replaceWith(data.work.attendance)
+            timetableImages.putAll(data.timetables)
+            counter = (shifts.map { it.id } + swaps.map { it.id } +
+                notifications.map { it.id } + attendance.map { it.id }).maxOrNull()?.plus(1) ?: 1
+            database = store
+        } finally {
+            if (!::database.isInitialized) store.close()
         }
-        dataStore = LocalData(context.applicationContext)
-        dataStore.restore()
-        counter = (shifts.map { it.id } + swaps.map { it.id } +
-            notifications.map { it.id } + attendance.map { it.id }).maxOrNull()?.plus(1) ?: 1
     }
 
     fun save() {
-        if (::dataStore.isInitialized) dataStore.save()
+        database.saveWork(workData())
     }
 
-    fun register(name: String, id: String, password: String): String? {
+    private fun workData() = WorkData(weeklyLimit, busy.toList(), shifts.toList(), swaps.toList(), notifications.toList(), attendance.toList())
+
+    private fun <T> MutableList<T>.replaceWith(values: List<T>) {
+        clear()
+        addAll(values)
+    }
+
+    suspend fun register(name: String, id: String, password: String): String? {
         val normalized = id.trim().lowercase()
         if (name.isBlank() || name.trim().length > 80) return "Họ tên phải có từ 1 đến 80 ký tự."
         if (!normalized.matches(Regex("[a-z0-9_]{3,24}"))) return "Tên đăng nhập cần 3–24 ký tự, gồm chữ a–z, số hoặc dấu gạch dưới."
         if (accounts.any { it.id == normalized }) return "Tên đăng nhập đã tồn tại."
         if (password.length !in 8..128 || password.isBlank()) return "Mật khẩu cần từ 8 đến 128 ký tự."
-        accounts.add(User(normalized, name.trim(), hashPassword(password), Role.STAFF))
-        storage.save(accounts)
+        val hashed = withContext(Dispatchers.Default) { hashPassword(password) }
+        val user = User(normalized, name.trim(), hashed, Role.STAFF)
+        try {
+            database.addUser(user)
+        } catch (_: SQLiteException) {
+            return "Không thể lưu tài khoản. Hãy thử lại."
+        }
+        accounts.add(user)
         return null
     }
 
-    fun login(id: String, password: String): Boolean {
+    suspend fun login(id: String, password: String): Boolean {
         val user = accounts.firstOrNull { it.id == id.trim().lowercase() } ?: return false
-        if (!passwordMatches(password, user.password)) return false
+        if (!withContext(Dispatchers.Default) { passwordMatches(password, user.password) }) return false
         currentUser = user
         return true
     }
@@ -70,8 +96,9 @@ object AppState {
         if (index < 0 || rate !in 1..10_000_000) return "Nhân viên hoặc mức lương không hợp lệ."
         if (grantAdmin && shifts.any { id in it.staff && !hasStarted(it) })
             return "Hãy gỡ các ca sắp tới của nhân viên trước khi cấp quyền quản lý."
-        accounts[index] = accounts[index].copy(hourlyRate = rate, role = if (grantAdmin) Role.ADMIN else Role.STAFF)
-        storage.save(accounts)
+        val updated = accounts[index].copy(hourlyRate = rate, role = if (grantAdmin) Role.ADMIN else Role.STAFF)
+        database.updateEmployee(updated)
+        accounts[index] = updated
         return null
     }
 
@@ -127,9 +154,14 @@ object AppState {
     fun mondayOf(d: LocalDate): LocalDate = d.minusDays((d.dayOfWeek.value - 1).toLong())
 
     fun ensureWeek(monday: LocalDate) {
-        if (shifts.any { it.date == monday }) return
-        for (d in 0..6) for (slot in 0..2) {
-            shifts.add(Shift(nid(), monday.plusDays(d.toLong()), slot, 2, emptyList()))
+        val existing = shifts.mapTo(mutableSetOf()) { it.date to it.slot }
+        for (day in 0..6) {
+            val date = monday.plusDays(day.toLong())
+            for (slot in SLOTS) {
+                if ((date to slot.index) !in existing) {
+                    shifts.add(Shift(nid(), date, slot.index, 2, emptyList()))
+                }
+            }
         }
     }
 
@@ -179,7 +211,7 @@ object AppState {
     fun isBusy(uid: String, date: LocalDate, slot: Int) = busy.contains("$uid|${date.dayOfWeek.value}|$slot")
     fun isBusyDow(uid: String, dow: Int, slot: Int) = busy.contains("$uid|$dow|$slot")
     fun saveTimetable(uid: String, bitmap: Bitmap) {
-        dataStore.saveTimetable(uid, bitmap)
+        database.saveTimetable(uid, bitmap)
         timetableImages[uid] = bitmap
     }
 
@@ -336,7 +368,7 @@ object AppState {
         val stamped = stampBitmap(photo, "$kind ${now.format(DATETIME_FMT)}")
         val id = nid()
         try {
-            dataStore.savePhoto(id, stamped)
+            database.saveAttendancePhoto(id, stamped)
         } catch (_: java.io.IOException) {
             return "Không thể lưu ảnh chấm công."
         }
