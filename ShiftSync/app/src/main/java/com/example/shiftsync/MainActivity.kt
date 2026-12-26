@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@Composable
+@Composable //Kiểm tra trạng thái đăng nhập để quyết định hiển thị màn hình Đăng nhập, Đăng ký hay màn hình chính.
 fun AppRoot() {
     var registering by remember { mutableStateOf(false) }
     val user = AppState.currentUser
@@ -91,7 +91,7 @@ fun AppRoot() {
     }
 }
 
-@Composable
+@Composable //Tạo thanh điều hướng và xác định các màn hình theo vai trò Admin hoặc Staf
 fun MainScreen(user: User) {
     val isAdmin = user.role == Role.ADMIN
     val tabs = if (isAdmin)
