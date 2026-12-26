@@ -214,6 +214,7 @@ fun SettingsScreen() {
                 Toast.makeText(ctx, "Đã tạo lịch tuần kế tiếp", Toast.LENGTH_SHORT).show()
             }) { Text("Tạo lịch tuần kế tiếp") }
         }
+        ShiftValidationPanel()
         AnnouncementPanel()
         EmployeePanel()
     }

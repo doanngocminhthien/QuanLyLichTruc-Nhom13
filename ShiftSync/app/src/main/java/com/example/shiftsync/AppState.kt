@@ -175,6 +175,32 @@ object AppState {
 
     fun shiftAt(date: LocalDate, slot: Int): Shift? = shifts.firstOrNull { it.date == date && it.slot == slot }
     fun shiftById(id: Int): Shift? = shifts.firstOrNull { it.id == id }
+
+    // ---------- Kiểm tra ca trực ----------
+    fun validateShift(
+        date: LocalDate?,
+        startTime: String,
+        endTime: String,
+        staffIds: List<String>,
+        capacity: Int = 2,
+        slotIndex: Int? = null
+    ): ShiftValidationResult {
+        return ShiftValidator.validate(
+            date = date,
+            startTimeStr = startTime,
+            endTimeStr = endTime,
+            assignedStaffIds = staffIds,
+            capacity = capacity,
+            slotIndex = slotIndex,
+            existingUsers = users,
+            busyList = busy
+        )
+    }
+
+    fun validateShift(shift: Shift): ShiftValidationResult {
+        return ShiftValidator.validate(shift, users, busy)
+    }
+
     private fun update(s: Shift) {
         val i = shifts.indexOfFirst { it.id == s.id }
         if (i >= 0) shifts[i] = s
