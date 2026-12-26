@@ -1,0 +1,3 @@
+ShiftStatusPanel(user)
+
+bỏ dòng này vào SwrapScreen.kt
