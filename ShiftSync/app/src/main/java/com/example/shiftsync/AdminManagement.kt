@@ -6,7 +6,119 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
+
+@Composable
+fun ShiftValidationPanel() {
+    var dateStr by remember { mutableStateOf(LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))) }
+    var startTimeStr by remember { mutableStateOf("07:00") }
+    var endTimeStr by remember { mutableStateOf("12:00") }
+    var capacityStr by remember { mutableStateOf("2") }
+    var selectedStaff by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var result by remember { mutableStateOf<ShiftValidationResult?>(null) }
+
+    val staffUsers = AppState.users.filter { it.role == Role.STAFF }
+
+    PixelPanel {
+        PixelHeading("Kiểm tra ca trực", PixelGlyph.CALENDAR, color = Mint)
+        Text("Kiểm tra tính hợp lệ của ngày, giờ bắt đầu/kết thúc và người được phân công.")
+
+        OutlinedTextField(
+            value = dateStr,
+            onValueChange = { dateStr = it; result = null },
+            label = { Text("Ngày trực (dd/MM/yyyy)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = startTimeStr,
+                onValueChange = { startTimeStr = it; result = null },
+                label = { Text("Giờ bắt đầu") },
+                placeholder = { Text("07:00") },
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+            OutlinedTextField(
+                value = endTimeStr,
+                onValueChange = { endTimeStr = it; result = null },
+                label = { Text("Giờ kết thúc") },
+                placeholder = { Text("12:00") },
+                singleLine = true,
+                modifier = Modifier.weight(1f)
+            )
+        }
+
+        OutlinedTextField(
+            value = capacityStr,
+            onValueChange = { capacityStr = it.filter(Char::isDigit); result = null },
+            label = { Text("Sức chứa ca (người)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        Text("Chọn người được phân công:", fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            staffUsers.forEach { user ->
+                val isSelected = selectedStaff.contains(user.id)
+                FilterChip(
+                    selected = isSelected,
+                    onClick = {
+                        selectedStaff = if (isSelected) selectedStaff - user.id else selectedStaff + user.id
+                        result = null
+                    },
+                    label = { Text(user.name) }
+                )
+            }
+        }
+
+        Button(
+            onClick = {
+                val parsedDate = try {
+                    LocalDate.parse(dateStr.trim(), DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+                } catch (_: DateTimeParseException) {
+                    null
+                }
+                val cap = capacityStr.toIntOrNull() ?: 2
+                result = AppState.validateShift(
+                    date = parsedDate,
+                    startTime = startTimeStr,
+                    endTime = endTimeStr,
+                    staffIds = selectedStaff.toList(),
+                    capacity = cap
+                )
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Kiểm tra ca trực")
+        }
+
+        result?.let { res ->
+            if (res.isValid) {
+                Card(colors = CardDefaults.cardColors(containerColor = Mint)) {
+                    Column(Modifier.padding(12.dp).fillMaxWidth()) {
+                        Text("✔ Ca trực hợp lệ!", fontWeight = FontWeight.Bold, color = Ink)
+                        Text("Ngày, giờ bắt đầu/kết thúc và danh sách phân công đạt tất cả yêu cầu.", color = Ink)
+                    }
+                }
+            } else {
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+                    Column(Modifier.padding(12.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("✖ Ca trực không hợp lệ (${res.errors.size} lỗi):", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.error)
+                        res.errors.forEach { err ->
+                            Text("• $err", color = MaterialTheme.colorScheme.onErrorContainer)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun AnnouncementPanel() {
