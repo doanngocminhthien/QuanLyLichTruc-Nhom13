@@ -83,7 +83,7 @@ fun SwapScreen(user: User) {
                 modifier = Modifier.fillMaxWidth()
             ) { Text("Gửi yêu cầu đổi ca") }
         }
-
+        ShiftStatusPanel(user)
         Text("Yêu cầu liên quan đến tôi", fontWeight = FontWeight.Bold, fontSize = 16.sp)
         val list = AppState.swaps.filter { it.fromUser == user.id || it.toUser == user.id }
         if (list.isEmpty()) PixelEmpty("Chưa có yêu cầu nào.", PixelGlyph.SWAP)
