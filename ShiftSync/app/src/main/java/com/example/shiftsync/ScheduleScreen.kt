@@ -52,6 +52,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.time.LocalDate
 import java.time.YearMonth
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.rememberDatePickerState
 
 private val OpenShift = Color(0xFFDDECF7)
 private val FullShift = Color(0xFFECE8E0)
@@ -80,6 +84,7 @@ fun ScheduleScreen(user: User) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         ScheduleOverview(user, today)
+        ShiftSearchPanel(user) { alertMsg = it }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val colors = FilterChipDefaults.filterChipColors(containerColor = Paper, selectedContainerColor = Mint)
             FilterChip(selected = !monthView, onClick = { monthView = false }, label = { Text("Xem theo tuần") }, colors = colors)
@@ -185,7 +190,219 @@ fun ScheduleScreen(user: User) {
     }
 }
 
+
+
 @Composable
+private fun ShiftSearchPanel(user: User, onAlert: (String) -> Unit) {
+    var selectedDate by remember { mutableStateOf<LocalDate?>(null) }
+    var selectedStaffId by remember { mutableStateOf<String?>(null) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showStaffMenu by remember { mutableStateOf(false) }
+    var selectedShiftId by remember { mutableStateOf<Int?>(null) }
+
+    val staffMembers = AppState.users
+        .filter { it.role == Role.STAFF }
+        .sortedBy { it.name }
+
+    val selectedStaff = staffMembers.firstOrNull { it.id == selectedStaffId }
+    val hasFilter = selectedDate != null || selectedStaffId != null
+
+    val results = if (hasFilter) {
+        AppState.shifts
+            .filter { shift ->
+                (selectedDate == null || shift.date == selectedDate) &&
+                        (selectedStaffId == null ||
+                                shift.staff.any { it == selectedStaffId })
+            }
+            .sortedWith(compareBy<Shift> { it.date }.thenBy { it.slot })
+    } else {
+        emptyList()
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = Paper)
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Tìm / lọc ca trực", fontWeight = FontWeight.Bold)
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = { showDatePicker = true },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            selectedDate?.let {
+                                "Ngày: ${it.format(DATE_FMT)}/${it.year}"
+                            } ?: "Chọn ngày",
+                            fontSize = 12.sp,
+                            maxLines = 1
+                        )
+                    }
+
+                    Box(modifier = Modifier.weight(1f)) {
+                        OutlinedButton(
+                            onClick = { showStaffMenu = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                selectedStaff?.name ?: "Chọn thành viên",
+                                fontSize = 12.sp,
+                                maxLines = 1
+                            )
+                        }
+
+                        DropdownMenu(
+                            expanded = showStaffMenu,
+                            onDismissRequest = { showStaffMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Tất cả thành viên") },
+                                onClick = {
+                                    selectedStaffId = null
+                                    selectedShiftId = null
+                                    showStaffMenu = false
+                                }
+                            )
+
+                            staffMembers.forEach { member ->
+                                DropdownMenuItem(
+                                    text = { Text(member.name) },
+                                    onClick = {
+                                        selectedStaffId = member.id
+                                        selectedShiftId = null
+                                        showStaffMenu = false
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (hasFilter) {
+                    TextButton(onClick = {
+                        selectedDate = null
+                        selectedStaffId = null
+                        selectedShiftId = null
+                    }) {
+                        Text("Xóa bộ lọc")
+                    }
+                }
+            }
+        }
+
+        if (hasFilter) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        "Kết quả tìm kiếm: ${results.size} ca",
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    if (results.isEmpty()) {
+                        Text("Không tìm thấy ca phù hợp với bộ lọc.")
+                    } else {
+                        results.forEach { shift ->
+                            val names = shift.staff.joinToString {
+                                AppState.userName(it)
+                            }
+
+                            Card(
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    selectedShiftId = shift.id
+                                },
+                                colors = CardDefaults.cardColors(
+                                    containerColor =
+                                        if (selectedShiftId == shift.id) Mint else Paper
+                                )
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Text(
+                                        AppState.shiftLabel(shift),
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+
+                                    Text(
+                                        "Nhân viên: ${names.ifBlank { "Chưa phân công" }}",
+                                        fontSize = 13.sp
+                                    )
+
+                                    Text(
+                                        "Số người: ${shift.staff.size}/${shift.capacity}",
+                                        fontSize = 12.sp
+                                    )
+                                }
+                            }
+                        }
+
+                        selectedShiftId?.let {
+                            AppState.shiftById(it)
+                        }?.let { shift ->
+                            ShiftDetail(shift, user, onAlert)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis =
+                (selectedDate ?: LocalDate.now()).toEpochDay() * 86_400_000L
+        )
+
+        AlertDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    datePickerState.selectedDateMillis?.let { millis ->
+                        val date = LocalDate.ofEpochDay(
+                            millis / 86_400_000L
+                        )
+                        selectedDate = date
+                        AppState.ensureWeek(AppState.mondayOf(date))
+                        selectedShiftId = null
+                    }
+                    showDatePicker = false
+                }) {
+                    Text("Áp dụng")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    showDatePicker = false
+                }) {
+                    Text("Hủy")
+                }
+            },
+            text = {
+                DatePicker(state = datePickerState)
+            }
+        )
+    }
+}
+
+
+@Composable //Hiển thị thông tin tổng quan lịch.
 private fun ScheduleOverview(user: User, today: LocalDate) {
     val admin = user.role == Role.ADMIN
     val nextShift = if (admin) null else AppState.shifts.asSequence()
@@ -249,7 +466,7 @@ private fun ScheduleLegend(label: String, color: Color) {
     )
 }
 
-@Composable
+@Composable // Hiển thị từng ô ca trong lưới lịch.
 private fun ShiftCell(modifier: Modifier, shift: Shift?, user: User, selected: Boolean, onClick: () -> Unit) {
     if (shift == null) {
         Box(modifier.height(54.dp))
@@ -285,7 +502,7 @@ private fun ShiftCell(modifier: Modifier, shift: Shift?, user: User, selected: B
     }
 }
 
-@Composable
+@Composable //Hiển thị chi tiết khi chọn một ca.
 private fun ShiftDetail(s: Shift, user: User, onAlert: (String) -> Unit) {
     val isAdmin = user.role == Role.ADMIN
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
@@ -329,7 +546,7 @@ private fun ShiftDetail(s: Shift, user: User, onAlert: (String) -> Unit) {
     }
 }
 
-@Composable
+@Composable //Hiển thị lịch theo tháng.
 private fun MonthView(user: User, month: YearMonth, onMonth: (YearMonth) -> Unit, onPick: (LocalDate) -> Unit) {
     val isAdmin = user.role == Role.ADMIN
     val today = LocalDate.now()

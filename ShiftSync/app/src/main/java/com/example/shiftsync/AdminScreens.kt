@@ -149,7 +149,7 @@ fun StatsScreen(user: User) {
     }
 }
 
-@Composable
+@Composable //Hiển thị các chỉ số thống kê.
 private fun StatBox(title: String, value: String, modifier: Modifier) {
     PixelPanel(modifier) {
         StatValue(title, value)
@@ -163,7 +163,7 @@ private fun StatValue(title: String, value: String, modifier: Modifier = Modifie
         Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
     }
 }
-@Composable
+@Composable //Vẽ biểu đồ cột thống kê.
 private fun BarChart(data: List<Pair<String, Double>>) {
     val max = (data.maxOfOrNull { it.second } ?: 0.0).coerceAtLeast(1.0)
     Row(
